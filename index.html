@@ -134,21 +134,26 @@
     const paramVoiceURI = urlParams.get('vURI'); // Use stable unique voice URI instead of changing index numbers
     const paramPace = urlParams.get('pace');
 
+    // Web Speech API accepts rates from 0.1 to 10; anything else keeps the default rate.
+    const parsedPace = paramPace === null ? NaN : Number(paramPace);
+    const validPace = Number.isFinite(parsedPace) && parsedPace >= 0.1 && parsedPace <= 10 ? parsedPace : null;
+
     if (paramText !== null) {
         generatorMode.classList.add('hidden');
         playerMode.classList.remove('hidden');
-        displayText.textContent = decodeURIComponent(paramText);
+        // URLSearchParams.get() already percent-decodes; decoding again breaks on a literal '%'.
+        displayText.textContent = paramText;
 
         document.getElementById('playBtn').addEventListener('click', () => {
             synth.cancel(); 
-            const utterance = new SpeechSynthesisUtterance(decodeURIComponent(paramText));
+            const utterance = new SpeechSynthesisUtterance(paramText);
             
             // Critical Mobile Trick: Re-evaluate voices strictly inside the click event 
             const activeVoices = synth.getVoices();
-            const matchingVoice = activeVoices.find(v => v.voiceURI === paramVoiceURI) || activeVoices.find(v => v.lang.startsWith('en'));
+            const matchingVoice = activeVoices.find(v => v.voiceURI === paramVoiceURI) || activeVoices.find(v => v.lang.toLowerCase().startsWith('en'));
             
             if (matchingVoice) utterance.voice = matchingVoice;
-            if (paramPace) utterance.rate = parseFloat(paramPace);
+            if (validPace !== null) utterance.rate = validPace;
             
             synth.speak(utterance);
         });
